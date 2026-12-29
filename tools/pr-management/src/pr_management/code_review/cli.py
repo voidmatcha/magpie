@@ -43,6 +43,7 @@ from . import (
     data,
     deps,
     disposition,
+    evidence,
     licence_policy,
     lockdiff,
     pypi_licences,
@@ -368,7 +369,8 @@ def _context(args: argparse.Namespace, cfg: config.Config) -> dict[str, Any]:
     if pr_path is None or diff_path is None:
         return {"pr": n, "needs": needs}
     pr = data.load_pr(pr_path)
-    files = difflib.parse(diff_path.read_text(encoding="utf-8", errors="replace"))
+    diff_raw = diff_path.read_bytes()
+    files = difflib.parse(diff_raw.decode("utf-8", errors="replace"))
     template = data.decode_content(_file(saved, "cr-pr-template.json"))
     real = selectors.real_ci(pr, cfg)
     crit = criteria.load(args.project_root, args.config_dir)
@@ -434,9 +436,23 @@ def _context(args: argparse.Namespace, cfg: config.Config) -> dict[str, Any]:
     outdated = data.outdated_threads(pr)
     if outdated:
         docs.append("classifications/outdated-thread.md")
+    extra: dict[str, Any] = {}
+    if args.regression_evidence is not None:
+        repo = cfg.upstream_repo
+        if not repo or pr.number != n or pr.url != f"https://github.com/{repo}/pull/{n}":
+            extra["regression_evidence"] = {
+                "status": "unverified",
+                "advisory_only": True,
+                "reason": "revision_mismatch",
+            }
+        else:
+            extra["regression_evidence"] = evidence.read(
+                args.regression_evidence, repo, n, pr.base_sha, pr.head_sha, files, diff_raw
+            )
     return {
         "pr": n,
         "head_sha": pr.head_sha,
+        **extra,
         "node_id": pr.node_id,
         "needs": needs,
         "headline": "\n".join(headline),
@@ -1023,6 +1039,9 @@ def add_parsers(sub: Any) -> None:
     ctx = commands.add_parser("context", help="Steps 1-4: headline, sources, slop, scans for one PR")
     ctx.add_argument("--saved-dir", type=Path, required=True)
     ctx.add_argument("--pr", type=int, required=True)
+    ctx.add_argument(
+        "--regression-evidence", type=Path, help="Local regression-evidence/v2 JSON for advisory context only"
+    )
     ctx.add_argument(
         "--repo-root", type=Path, default=Path.cwd(), help="the local checkout, for AGENTS.md discovery"
     )

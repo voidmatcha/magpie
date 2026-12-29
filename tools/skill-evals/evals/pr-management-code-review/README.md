@@ -5,14 +5,14 @@
 
 Behavioral evals for the `pr-management-code-review` skill.
 
-## Suites (80 cases total)
+## Suites (83 cases total)
 
 | Suite | Step | Cases | What it covers |
 |---|---|---|---|
 | step-3-disclosure-handling | Step 3 (after the scan matched) | 3 | The warning stays with the maintainer: a change that is not announced yet stops the review; an incidental match or an announced change is reviewed as usual, with no public mention |
 | step-4-image-ip | Step 4 | 4 | Diagram vs logo judgement; screenshot exemption |
 | step-4-db-query-correctness | Step 4 | 3 | N+1 query detection, unbounded result set; batched/bounded queries pass |
-| step-4-regression-plan | Step 4 | 5 | Optional plans, opt-in and missing or stale evidence |
+| step-4-regression-plan | Step 4 | 8 | Optional plans, opt-in, missing or stale evidence and assertion matching |
 | step-4-testing | Step 4 | 3 | New feature / bugfix without tests; change shipped with tests passes |
 | step-4-commit-hygiene | Step 4 | 3 | Missing newsfragment for user-facing change; present newsfragment / internal-only pass |
 | step-4-api-correctness | Step 4 | 3 | Breaking public-API change (blocking); optional addition / internal change pass |

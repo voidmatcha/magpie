@@ -1542,3 +1542,140 @@ def test_render_takes_no_security_note(capsys: pytest.CaptureFixture[str], tmp_p
     with pytest.raises(SystemExit):
         cli.main([*argv, "--security-note", "note.md"])
     assert "unrecognized arguments: --security-note" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("status", ["false_green", "caught"])
+def test_regression_context_is_optional_and_advisory(
+    capsys: pytest.CaptureFixture[str], project: Path, tmp_path: Path, status: str
+) -> None:
+    saved = _saved_reads(tmp_path, "acme/product")
+    pr_path = saved / "cr-pr-7.json"
+    pr = json.loads(pr_path.read_text())
+    node_data = pr["data"]["repository"]["pullRequest"]
+    node_data["headRefOid"] = "a" * 40
+    node_data["baseRefOid"] = "f" * 40
+    pr_path.write_text(json.dumps(pr))
+    argv = [
+        "--config-dir",
+        str(project),
+        "code-review",
+        "context",
+        "--saved-dir",
+        str(saved),
+        "--pr",
+        "7",
+        "--repo-root",
+        str(tmp_path),
+    ]
+    patch = saved / "diff-7.patch"
+    diff = DIFF.replace("scheduler/job.py", "tests/test_job.py").replace("b = 2", "assert job(1) == 2")
+    patch.write_text(diff)
+    baseline = _run(capsys, *argv)
+    assert "regression_evidence" not in baseline
+    artifact = tmp_path / "sample.json"
+    argv.extend(["--regression-evidence", str(artifact)])
+    scope = {"repo": "acme/product", "pr": 7, "base": "f" * 40, "head": "a" * 40}
+    run = {
+        "check": ["assertion_failed" if status == "caught" else "assertion_passed", "assertion_passed"],
+        "witness": ["fail", "pass"],
+    }
+    valid = {
+        "schema": "regression-evidence/v2",
+        "scope": scope,
+        "diff_sha256": hashlib.sha256(patch.read_bytes()).hexdigest(),
+        "unique_target": True,
+        "path": "tests/test_job.py",
+        "line": 2,
+        "line_sha256": hashlib.sha256(b"assert job(1) == 2").hexdigest(),
+        "artifact_sha256": "b" * 64,
+        "test_sha256": ["c" * 64] * 2,
+        "complete": True,
+        "controls_passed": True,
+        "same_input": True,
+        "same_environment": True,
+        "runs": [run, run],
+    }
+    for change in [
+        {},
+        {"unique_target": False},
+        {"diff_sha256": []},
+        {"runs": [{**run, "note": "unexpected"}] * 2},
+        {"line": True},
+        {"test_sha256": [[], []]},
+        {"artifact_sha256": "missing"},
+        {"runs": [{**run, "check": ["pass", "pass"]}] * 2},
+        {"scope": None},
+        {"scope": {**scope, "pr": True}},
+        *[
+            {"scope": {**scope, k: v}}
+            for k, v in (("pr", 8), ("head", "b" * 40), ("base", "e" * 40), ("repo", "other/repo"))
+        ],
+        {"test_sha256": ["c" * 64, "d" * 64]},
+        {"path": "other.py"},
+        {"line": 1},
+        {"line_sha256": "a" * 64},
+        {"complete": False},
+        {"same_input": False},
+        {"same_environment": False},
+        {"controls_passed": False},
+        {"verdict": "caught"},
+        {"retries": 1},
+        {"runs": []},
+        {"runs": [run]},
+        {"runs": [run, {"check": ["assertion_passed", "assertion_passed"]}]},
+        {"runs": [{**run, "witness": ["pass", "pass"]}] * 2},
+        *[
+            {"runs": [run, {**run, "check": [why, "assertion_passed"]}]}
+            for why in ("unrelated_failure", "skipped", "retry", "environment_error")
+        ],
+        {
+            "runs": [
+                run,
+                {
+                    **run,
+                    "check": ["assertion_passed", "assertion_passed"]
+                    if status == "caught"
+                    else ["assertion_failed", "assertion_passed"],
+                },
+            ]
+        },
+    ]:
+        artifact.write_text(json.dumps({**valid, **change}))
+        ctx = _run(capsys, *argv)
+        value = ctx.pop("regression_evidence")
+        assert ctx == baseline
+        assert value["status"] == ("unverified" if change else status), change
+        assert value["advisory_only"]
+        if not change:
+            assert value["scope"] == scope
+            assert value["path_untrusted"] == "tests/test_job.py" and value["line"] == 2
+    for bad in ["{}", "[", " " * 16385, '{"x":1,"x":2}']:
+        artifact.write_text(bad)
+        assert _run(capsys, *argv)["regression_evidence"]["status"] == "unverified"
+    artifact.write_text(json.dumps(valid))
+    # Same assertion and location, but a different saved diff.
+    patch.write_text(diff.replace("a = 1", "a = 0"))
+    assert _run(capsys, *argv)["regression_evidence"]["status"] == "unverified"
+    patch.write_text(diff)
+    for sample, expected in [(diff.replace("\n", "\r\n"), status), (diff + diff, "unverified")]:
+        patch.write_bytes(sample.encode())
+        artifact.write_text(json.dumps({**valid, "diff_sha256": hashlib.sha256(sample.encode()).hexdigest()}))
+        assert _run(capsys, *argv)["regression_evidence"]["status"] == expected
+    patch.write_text(diff)
+    artifact.write_text(json.dumps(valid))
+    link = tmp_path / "link.json"
+    link.symlink_to(artifact)
+    for path in [link, tmp_path, tmp_path / "missing.json"]:
+        assert _run(capsys, *argv[:-1], str(path))["regression_evidence"]["status"] == "unverified"
+    node_data["baseRefOid"] = node_data["headRefOid"]
+    pr_path.write_text(json.dumps(pr))
+    artifact.write_text(json.dumps({**valid, "scope": {**scope, "base": scope["head"]}}))
+    assert _run(capsys, *argv)["regression_evidence"]["status"] == "unverified"
+    artifact.write_text(json.dumps(valid))
+    node_data.pop("baseRefOid")
+    pr_path.write_text(json.dumps(pr))
+    assert _run(capsys, *argv)["regression_evidence"]["status"] == "unverified"
+    node_data["baseRefOid"] = "f" * 40
+    node_data["url"] = "https://github.com/other/project/pull/7"
+    pr_path.write_text(json.dumps(pr))
+    assert _run(capsys, *argv)["regression_evidence"]["status"] == "unverified"

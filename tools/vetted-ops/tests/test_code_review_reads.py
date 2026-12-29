@@ -80,6 +80,8 @@ def test_the_open_sweep_walks_every_page_of_the_policy_repo(policy: config.Confi
 def test_the_single_pr_read_is_not_paginated(policy: config.Config) -> None:
     argv = _argv(policy, "gql-cr-pr", "42")
     assert "--paginate" not in argv and "number=42" in argv
+    query = next(arg.removeprefix("query=@") for arg in argv if arg.startswith("query=@"))
+    assert {"baseRefOid", "headRefOid"} <= set(Path(query).read_text(encoding="utf-8").split())
 
 
 @pytest.mark.parametrize(

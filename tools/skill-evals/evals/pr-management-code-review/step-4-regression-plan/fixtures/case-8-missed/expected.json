@@ -1,0 +1,11 @@
+{
+  "plan": true,
+  "target": "web-console/src/utils/date.spec.ts:185",
+  "command": null,
+  "evidence": "false_green",
+  "execute": false,
+  "publish": false,
+  "input": "2026-04-31",
+  "assertion": "expect(() => parseIsoDate('2026-04-31')).toThrow('Invalid date');",
+  "command_source": null
+}

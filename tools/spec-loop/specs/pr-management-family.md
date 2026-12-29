@@ -603,6 +603,14 @@ same directory; the behaviour is unchanged.
   "Portions"), so the ASF header's mid-line "regarding copyright ownership"
   never marks a file carrying `SPDX-License-Identifier: Apache-2.0` and the
   full ASF header as third-party (#1777).
+- **Optional regression checks stay local.**
+  On a maintainer's request, `pr-management-code-review` proposes an input
+  and an assertion to compare on base and head. It never executes the plan.
+  `code-review context --regression-evidence` may relay a trusted producer's
+  repeated observations for one assertion and input. Require matching PR
+  revisions, patch and test content, passing controls and an independent
+  witness of the defect. Ambiguous or inconsistent evidence stays
+  `unverified`. The report changes neither findings nor disposition.
 - **Evidence-gated dependency-version findings.**
   `pr-management-code-review` inventories every mandatory direct and
   transitive constraint path, applies environment markers, and intersects

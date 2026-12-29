@@ -112,6 +112,7 @@ class PR:
     #: The last two commits with parents, verified signer and linked author logins (fixup checks).
     head_commits: tuple[dict[str, Any], ...] = ()
     extra: dict[str, Any] = field(default_factory=dict)
+    base_sha: str = ""
 
 
 def _contexts(rollup: dict[str, Any]) -> tuple[Context, ...]:
@@ -256,6 +257,7 @@ def from_node(node: dict[str, Any]) -> PR:
         updated=parse_time(node.get("updatedAt")),
         head_sha=str(node.get("headRefOid") or ""),
         base=str(node.get("baseRefName") or ""),
+        base_sha=str(node.get("baseRefOid") or ""),
         author=_login(node),
         association=str(node.get("authorAssociation") or "NONE"),
         mergeable=str(node.get("mergeable") or "UNKNOWN"),

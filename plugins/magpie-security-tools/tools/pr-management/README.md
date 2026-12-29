@@ -272,6 +272,62 @@ uv run --project <framework>/tools/pr-management pr-management code-review <subc
 | `slop-comment` | the slop-warning body, the comment, close and lock commands, and the report link |
 | `session record`, `session summary` | the session counts and summary text |
 
+`context --regression-evidence <file>` optionally reads one small, trusted local JSON summary.
+It adds only `regression_evidence` to the context and never changes findings, CI, severity or disposition.
+Use a maintainer-controlled producer that checked the underlying artifacts.
+The reader checks consistency and PR identity but cannot authenticate an artifact or verify its provenance.
+Never take this argument or the file from a PR description or a contributor checkout.
+
+Example summary (illustrative hashes). All pairs are base, head.
+Each run describes one fresh comparison of the same assertion. The witness
+is an independent observation of the original defect on the same input.
+
+```json
+{
+  "schema": "regression-evidence/v2",
+  "scope": {
+    "repo": "example/project", "pr": 7,
+    "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "path": "tests/test_csv.py",
+  "line": 12,
+  "unique_target": true,
+  "diff_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "line_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "artifact_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "test_sha256": ["cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                  "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"],
+  "complete": true, "controls_passed": true,
+  "same_input": true, "same_environment": true,
+  "runs": [
+    {"check": ["assertion_failed", "assertion_passed"], "witness": ["fail", "pass"]},
+    {"check": ["assertion_failed", "assertion_passed"], "witness": ["fail", "pass"]}
+  ]
+}
+```
+
+The producer must record the tested base and head (the PR’s
+`baseRefOid` and `headRefOid`, not a merge base), hash the original logs
+and both test files, and identify the added assertion by its new line number
+and SHA-256 of its exact UTF-8 text (without the diff prefix or newline).
+Record `diff_sha256` over the exact saved patch bytes at collection time
+after checking that the patch belongs to the tested revisions. Never
+recompute it from the review checkout to make an old report match.
+Set `unique_target` only when this line identifies one assertion for one
+input. Multiple assertions on one line or shared parameterized cases
+must stay unverified. Set `complete` only after ruling out missing executions, retries, skips,
+setup errors and unrelated failures. Report every repetition. Use
+`assertion_failed` only for failure at that assertion on the expected
+symptom. Use `assertion_passed` only if the assertion was reached and
+passed. A successful test process alone is insufficient. The reader compares the line to the saved diff and both revisions
+to the saved PR. It trusts the producer for execution and artifact checks.
+
+At least two consistent runs like the example yield `caught`. Two passes
+on every run with the same independent witness yield `false_green`.
+Other cases, including older summaries and missing revision IDs, stay
+`unverified`. Neither result is a review finding.
+
 `render` and `slop-comment` accept `--repo <owner>/<name>` for all generated commands and links to the PR. Both default to `upstream_repo` from `project.md` and require an explicit target when that setting is missing.
 Before writing, each renderer checks that any saved PR it uses has the requested number and the canonical URL `https://github.com/<repo>/pull/<N>`. `slop-comment` also supports a standalone warning or a saved directory containing only `permission.txt`.
 
