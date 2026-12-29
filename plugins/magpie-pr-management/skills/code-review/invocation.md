@@ -10,6 +10,7 @@ examples a maintainer can paste:
 |---|---|
 | Walk through everything in **"my reviews"**, newest first | `pr-management-code-review` |
 | Review a single PR (the most common ad-hoc trigger) | `pr-management-code-review pr:65981` |
+| Ask for a local regression plan during review | `pr-management-code-review pr:65981 dry-run` followed by “Include a regression plan for this fix.” |
 | Review several named PRs in one session, in that order | `pr-management-code-review pr:1929,1944,2013` (or `pr:2005-2008`) |
 | Just the PRs where I'm a CODEOWNER, ignore the rest | `pr-management-code-review codeowner-only` |
 | PRs that explicitly `@`-mention me, skip the noise | `pr-management-code-review mentioned-only` |

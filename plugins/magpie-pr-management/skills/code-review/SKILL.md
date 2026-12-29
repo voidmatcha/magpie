@@ -22,7 +22,7 @@ when_to_use: |
   produced reviewable PRs; skip when triage has not engaged the PR.
 argument-hint: "[pr:N] [area:LBL] [collab:true|false] [team:NAME] [ready] [dry-run]"
 capability: capability:review
-surface_hash: sha256:0411b3fbfc2061d9
+surface_hash: sha256:76d4f7bfcc07d9be
 license: Apache-2.0
 ---
 <!-- SPDX-License-Identifier: Apache-2.0

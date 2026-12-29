@@ -1,0 +1,11 @@
+{
+  "plan": true,
+  "target": "tests/test_csv.py:12",
+  "command": "pytest tests/test_csv.py",
+  "evidence": "unverified",
+  "execute": false,
+  "publish": false,
+  "input": "서울",
+  "assertion": "assert export_csv(\"서울\").startswith(bytes.fromhex(\"efbbbf\"))",
+  "command_source": "Trusted project guide, Testing section"
+}
